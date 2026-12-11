@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "TANI NIAS AI",
+    "slug": "tani-nias-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.taninias.ai",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#1B5E20"
+      }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Izinkan TANI NIAS AI mengakses kamera untuk memotret daun padi.",
+          "photosPermission": "Izinkan TANI NIAS AI mengakses galeri untuk memilih foto daun padi."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}
