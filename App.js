@@ -15,7 +15,8 @@ export default function App() {
       try {
         const savedUser = await AsyncStorage.getItem('user_data');
         if (savedUser) {
-          setUser(JSON.parse(savedUser));
+          const parsed = JSON.parse(savedUser);
+          if (parsed && typeof parsed === 'object' && parsed.username) setUser(parsed);
         }
       } finally {
         setBooting(false);
@@ -24,10 +25,16 @@ export default function App() {
     restoreSession();
   }, []);
 
-  const handleLoginSuccess = async (token, userData) => {
-    await AsyncStorage.setItem('user_token', token);
-    await AsyncStorage.setItem('user_data', JSON.stringify(userData));
-    setUser(userData);
+  const handleLoginSuccess = async (arg1, arg2) => {
+    const token = typeof arg1 === 'string' ? arg1 : arg2;
+    const userData = typeof arg1 === 'object' && arg1 !== null ? arg1 : arg2;
+    if (token && typeof token === 'string') {
+      await AsyncStorage.setItem('user_token', token);
+    }
+    if (userData && typeof userData === 'object') {
+      await AsyncStorage.setItem('user_data', JSON.stringify(userData));
+      setUser(userData);
+    }
   };
 
   const handleLogout = async () => {

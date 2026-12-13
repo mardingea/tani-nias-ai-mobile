@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
 import { COLORS, KECAMATAN_NIAS } from '../utils/theme';
 import { apiRequest, getOfflineScans, syncOfflineScans } from '../services/api';
+import FertilizerCalculatorModal from '../components/FertilizerCalculatorModal';
 
 export default function BerandaScreen({ user, navigation }) {
   const [wabahList, setWabahList] = useState([]);
@@ -15,6 +16,8 @@ export default function BerandaScreen({ user, navigation }) {
   const [offlineCount, setOfflineCount] = useState(0);
   const [selectedPenyakit, setSelectedPenyakit] = useState(null);
   const [showWabahModal, setShowWabahModal] = useState(false);
+  const [editingWabahId, setEditingWabahId] = useState(null);
+  const [showCalcModal, setShowCalcModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   // Form buat peringatan wabah (khusus penyuluh/admin)
@@ -66,14 +69,34 @@ export default function BerandaScreen({ user, navigation }) {
     Speech.speak(text, { language: 'id-ID', rate: 0.95 });
   };
 
-  const handleCreateWabah = async () => {
+  const openCreateWabahModal = () => {
+    setEditingWabahId(null);
+    setWabahPenyakitId(2);
+    setWabahKecamatan(user?.kecamatan || 'Gido');
+    setWabahLevel('waspada');
+    setWabahDeskripsi('');
+    setShowWabahModal(true);
+  };
+
+  const openEditWabahModal = (w) => {
+    setEditingWabahId(w.id_peringatan);
+    setWabahPenyakitId(w.id_penyakit || 2);
+    setWabahKecamatan(w.kecamatan || 'Gido');
+    setWabahLevel(w.tingkat_bahaya || 'waspada');
+    setWabahDeskripsi(w.deskripsi || '');
+    setShowWabahModal(true);
+  };
+
+  const handleSaveWabah = async () => {
     if (!wabahDeskripsi.trim()) {
       Alert.alert('Perhatian', 'Isi deskripsi peringatan wabah terlebih dahulu.');
       return;
     }
     try {
-      await apiRequest('/api/wabah', {
-        method: 'POST',
+      const endpoint = editingWabahId ? `/api/wabah/${editingWabahId}` : '/api/wabah';
+      const method = editingWabahId ? 'PUT' : 'POST';
+      await apiRequest(endpoint, {
+        method,
         body: JSON.stringify({
           id_penyakit: wabahPenyakitId,
           kecamatan: wabahKecamatan,
@@ -82,12 +105,41 @@ export default function BerandaScreen({ user, navigation }) {
         }),
       });
       setShowWabahModal(false);
+      setEditingWabahId(null);
       setWabahDeskripsi('');
-      Alert.alert('Berhasil', 'Peringatan dini wabah telah diterbitkan untuk petani.');
+      Alert.alert(
+        'Berhasil',
+        editingWabahId
+          ? 'Peringatan dini wabah berhasil diperbarui.'
+          : 'Peringatan dini wabah telah diterbitkan untuk petani.'
+      );
       loadData();
     } catch (error) {
       Alert.alert('Gagal', error.message);
     }
+  };
+
+  const handleDeleteWabah = (w) => {
+    Alert.alert(
+      'Hapus Peringatan Wabah',
+      `Hapus peringatan ${w.nama_penyakit} untuk Kec. ${w.kecamatan}?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiRequest(`/api/wabah/${w.id_peringatan}`, { method: 'DELETE' });
+              Alert.alert('Terhapus', 'Peringatan wabah berhasil dihapus.');
+              loadData();
+            } catch (error) {
+              Alert.alert('Gagal', error.message);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const canManageWabah = user?.role === 'penyuluh' || user?.role === 'admin';
@@ -103,18 +155,60 @@ export default function BerandaScreen({ user, navigation }) {
           <View>
             <Text style={styles.greeting}>Ya'ahowu, {user?.nama_lengkap}</Text>
             <Text style={styles.locationText}>
-              <Ionicons name="location-outline" size={13} color="#DCFCE7" /> Kec. {user?.kecamatan} • Role: {user?.role?.toUpperCase()}
+              <Ionicons name="location-outline" size={13} color="#DCFCE7" /> Kec. {user?.kecamatan} {'\u2022'} {user?.role === 'penyuluh' ? 'Penyuluh Pertanian' : user?.role === 'admin' ? 'Administrator' : 'Petani Padi'}
             </Text>
           </View>
         </View>
         <TouchableOpacity
           style={styles.quickScanBtn}
-          onPress={() => navigation.navigate('Scan Padi')}
+          onPress={() => navigation.navigate('Scan')}
         >
           <Ionicons name="camera" size={20} color={COLORS.primary} />
           <Text style={styles.quickScanText}>Periksa Daun Padi Sekarang</Text>
         </TouchableOpacity>
       </View>
+
+            {/* Pintasan Kalkulator Pupuk & Tangki Satuan Rante */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => setShowCalcModal(true)}
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: 14,
+          padding: 13,
+          marginBottom: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          borderWidth: 1,
+          borderColor: '#DCFCE7',
+          elevation: 2,
+        }}
+      >
+        <View
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 12,
+            backgroundColor: '#FEF3C7',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Ionicons name="calculator-outline" size={22} color="#B45309" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 14, fontWeight: '800', color: '#14532D' }}>
+            Kalkulator Pupuk & Tangki (Rante)
+          </Text>
+          <Text style={{ fontSize: 11.5, color: '#64748B', marginTop: 1 }}>
+            Hitung takaran Urea, NPK & tangki 16L per rante
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#1B5E20" />
+      </TouchableOpacity>
+
+      <FertilizerCalculatorModal visible={showCalcModal} onClose={() => setShowCalcModal(false)} />
 
       {/* Banner Antrean Offline jika ada */}
       {offlineCount > 0 && (
@@ -134,7 +228,7 @@ export default function BerandaScreen({ user, navigation }) {
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Peringatan Dini Wabah Nias</Text>
         {canManageWabah && (
-          <TouchableOpacity style={styles.addAlertBtn} onPress={() => setShowWabahModal(true)}>
+          <TouchableOpacity style={styles.addAlertBtn} onPress={openCreateWabahModal}>
             <Ionicons name="add-circle" size={16} color="#FFF" />
             <Text style={styles.addAlertText}>Terbitkan Alert</Text>
           </TouchableOpacity>
@@ -156,7 +250,27 @@ export default function BerandaScreen({ user, navigation }) {
             </View>
             <Text style={styles.wabahDisease}>{w.nama_penyakit} ({w.nama_lokal_nias})</Text>
             <Text style={styles.wabahDesc}>{w.deskripsi}</Text>
-            <Text style={styles.wabahAuthor}>Oleh: {w.nama_pembuat}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+              <Text style={[styles.wabahAuthor, { marginTop: 0, flex: 1 }]}>Oleh: {w.nama_pembuat}</Text>
+              {canManageWabah && (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => openEditWabahModal(w)}
+                    style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#E0F2FE', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, gap: 4 }}
+                  >
+                    <Ionicons name="create-outline" size={14} color="#0369A1" />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0369A1' }}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => handleDeleteWabah(w)}
+                    style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FEE2E2', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, gap: 4 }}
+                  >
+                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#B91C1C' }}>Hapus</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
           </View>
         ))
       )}
@@ -229,7 +343,7 @@ export default function BerandaScreen({ user, navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Terbitkan Peringatan Wabah</Text>
+              <Text style={styles.modalTitle}>{editingWabahId ? 'Edit Peringatan Wabah' : 'Terbitkan Peringatan Wabah'}</Text>
               <TouchableOpacity onPress={() => setShowWabahModal(false)}>
                 <Ionicons name="close" size={24} color={COLORS.text} />
               </TouchableOpacity>
@@ -288,8 +402,8 @@ export default function BerandaScreen({ user, navigation }) {
               onChangeText={setWabahDeskripsi}
             />
 
-            <TouchableOpacity style={styles.submitBtn} onPress={handleCreateWabah}>
-              <Text style={styles.submitBtnText}>Terbitkan Peringatan</Text>
+            <TouchableOpacity style={styles.submitBtn} onPress={handleSaveWabah}>
+              <Text style={styles.submitBtnText}>{editingWabahId ? 'Simpan Perubahan' : 'Terbitkan Peringatan'}</Text>
             </TouchableOpacity>
           </View>
         </View>

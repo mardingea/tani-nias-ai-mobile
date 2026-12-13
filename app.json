@@ -2,15 +2,29 @@
   "expo": {
     "name": "TANI NIAS AI",
     "slug": "tani-nias-ai",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1B5E20"
+    },
     "android": {
-      "package": "com.taninias.ai",
-      "versionCode": 1,
+      "package": "com.mardingea.taniniasai",
+      "versionCode": 2,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1B5E20"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       [
@@ -19,15 +33,12 @@
           "cameraPermission": "Izinkan TANI NIAS AI mengakses kamera untuk memotret daun padi.",
           "photosPermission": "Izinkan TANI NIAS AI mengakses galeri untuk memilih foto daun padi."
         }
-      ],
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "usesCleartextTraffic": true
-          }
-        }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5baabbd4-8748-42ba-8099-bb107a6c446b"
+      }
+    }
   }
 }
