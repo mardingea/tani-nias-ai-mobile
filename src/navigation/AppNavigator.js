@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BrandHeader from '../components/BrandHeader';
+import NotificationBell from '../components/NotificationBell';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import BerandaScreen from '../screens/BerandaScreen';
@@ -71,6 +72,7 @@ function MainTabs({ user, onLogout }) {
         headerStyle: { backgroundColor: '#1B5E20', elevation: 4 },
         headerTintColor: '#FFFFFF',
         headerTitleStyle: { fontWeight: 'bold', fontSize: 17 },
+        headerRight: () => <NotificationBell user={user} />,
         tabBarActiveTintColor: '#1B5E20',
         tabBarInactiveTintColor: '#64748B',
         tabBarHideOnKeyboard: true,
