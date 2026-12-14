@@ -27,17 +27,27 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [serverIp, setServerIp] = useState('');
 
-  // Modal Lupa Password
+  // Modal Lupa Password berbasis OTP 6 Digit
   const [forgotVisible, setForgotVisible] = useState(false);
+  const [resetStep, setResetStep] = useState(1); // 1 = Minta OTP, 2 = Verifikasi OTP & Sandi Baru
   const [resetUsername, setResetUsername] = useState('');
   const [resetNoHp, setResetNoHp] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
   const [resetNewPass, setResetNewPass] = useState('');
   const [showResetPass, setShowResetPass] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+  const [otpInfoMsg, setOtpInfoMsg] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
     getServerUrl().then(setServerIp);
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleLogoTap = () => {
     const next = logoTaps + 1;
@@ -77,9 +87,41 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
     }
   };
 
+  const handleRequestOtp = async () => {
+    if (!resetUsername.trim() || !resetNoHp.trim()) {
+      Alert.alert('Data Belum Lengkap', 'Masukkan username dan nomor HP/WhatsApp terdaftar Anda.');
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      const res = await apiRequest('/api/auth/request-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: resetUsername.trim(),
+          no_hp: resetNoHp.trim(),
+        }),
+      });
+      setOtpInfoMsg(
+        res.message ||
+          'Kode OTP 6 digit telah dibuat (berlaku 10 menit). Hubungi Penyuluh Kecamatan/Admin untuk menerima kode ke WhatsApp Anda.'
+      );
+      setResetStep(2);
+      setResendCooldown(30);
+    } catch (err) {
+      Alert.alert('Permintaan OTP Gagal', err.message);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const handleResetPassword = async () => {
-    if (!resetUsername.trim() || !resetNoHp.trim() || !resetNewPass.trim()) {
-      Alert.alert('Data Belum Lengkap', 'Username, nomor HP terdaftar, dan kata sandi baru wajib diisi.');
+    if (!resetOtp.trim() || !resetNewPass.trim()) {
+      Alert.alert('Data Belum Lengkap', 'Masukkan kode OTP 6 digit dan kata sandi baru Anda.');
+      return;
+    }
+    if (!/^\d{6}$/.test(resetOtp.trim())) {
+      Alert.alert('Format OTP Salah', 'Kode OTP harus terdiri dari 6 digit angka.');
       return;
     }
     if (resetNewPass.trim().length < 6) {
@@ -94,6 +136,7 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
         body: JSON.stringify({
           username: resetUsername.trim(),
           no_hp: resetNoHp.trim(),
+          otp_code: resetOtp.trim(),
           password_baru: resetNewPass.trim(),
         }),
       });
@@ -102,10 +145,13 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
       setPassword('');
       setResetUsername('');
       setResetNoHp('');
+      setResetOtp('');
       setResetNewPass('');
+      setOtpInfoMsg('');
+      setResetStep(1);
       setForgotVisible(false);
     } catch (err) {
-      Alert.alert('Gagal Mengatur Ulang', err.message);
+      Alert.alert('Verifikasi Gagal', err.message);
     } finally {
       setResetLoading(false);
     }
@@ -165,6 +211,9 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
             style={styles.forgotLink}
             onPress={() => {
               setResetUsername(username);
+              setResetStep(1);
+              setResetOtp('');
+              setOtpInfoMsg('');
               setForgotVisible(true);
             }}
           >
@@ -215,7 +264,7 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
         )}
       </ScrollView>
 
-      {/* Modal Lupa Kata Sandi */}
+      {/* Modal Lupa Kata Sandi dengan OTP 6 Digit */}
       <Modal
         visible={forgotVisible}
         transparent
@@ -224,64 +273,153 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Atur Ulang Kata Sandi</Text>
-            <Text style={styles.modalSub}>
-              Masukkan username dan nomor HP terdaftar untuk membuat kata sandi baru.
-            </Text>
-
-            <Text style={styles.label}>Username</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                style={[styles.input, { paddingLeft: 12 }]}
-                placeholder="Masukkan username Anda"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-                value={resetUsername}
-                onChangeText={setResetUsername}
-              />
+            <View style={styles.stepHeader}>
+              <Text style={styles.modalTitle}>Atur Ulang Kata Sandi</Text>
+              <View style={styles.stepBadge}>
+                <Text style={styles.stepBadgeText}>Langkah {resetStep}/2</Text>
+              </View>
             </View>
 
-            <Text style={styles.label}>Nomor HP Terdaftar</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                style={[styles.input, { paddingLeft: 12 }]}
-                placeholder="Contoh: 0812xxxxxxxx"
-                placeholderTextColor="#94A3B8"
-                keyboardType="phone-pad"
-                value={resetNoHp}
-                onChangeText={setResetNoHp}
-              />
-            </View>
-
-            <Text style={styles.label}>Kata Sandi Baru</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                style={[styles.input, { paddingLeft: 12 }]}
-                placeholder="Minimal 6 karakter"
-                placeholderTextColor="#94A3B8"
-                secureTextEntry={!showResetPass}
-                value={resetNewPass}
-                onChangeText={setResetNewPass}
-              />
-              <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowResetPass(!showResetPass)}>
-                <Ionicons name={showResetPass ? 'eye-off-outline' : 'eye-outline'} size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setForgotVisible(false)}>
-                <Text style={styles.cancelText}>Batal</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={handleResetPassword}
-                disabled={resetLoading}
-              >
-                <Text style={styles.confirmText}>
-                  {resetLoading ? 'Menyimpan...' : 'Simpan Sandi'}
+            {resetStep === 1 ? (
+              <>
+                <Text style={styles.modalSub}>
+                  Masukkan username dan nomor HP/WhatsApp terdaftar untuk meminta kode OTP 6 digit.
                 </Text>
-              </TouchableOpacity>
-            </View>
+
+                <Text style={styles.label}>Username</Text>
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={[styles.input, { paddingLeft: 12 }]}
+                    placeholder="Masukkan username Anda"
+                    placeholderTextColor="#94A3B8"
+                    autoCapitalize="none"
+                    value={resetUsername}
+                    onChangeText={setResetUsername}
+                  />
+                </View>
+
+                <Text style={styles.label}>Nomor HP / WhatsApp Terdaftar</Text>
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={[styles.input, { paddingLeft: 12 }]}
+                    placeholder="Contoh: 0812xxxxxxxx"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="phone-pad"
+                    value={resetNoHp}
+                    onChangeText={setResetNoHp}
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={styles.alreadyOtpLink}
+                  onPress={() => {
+                    if (!resetUsername.trim() || !resetNoHp.trim()) {
+                      Alert.alert('Isi Data Dulu', 'Isi username dan nomor HP terdaftar terlebih dahulu.');
+                      return;
+                    }
+                    setResetStep(2);
+                  }}
+                >
+                  <Text style={styles.alreadyOtpText}>Sudah punya kode OTP? Masukkan kode</Text>
+                </TouchableOpacity>
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setForgotVisible(false)}>
+                    <Text style={styles.cancelText}>Batal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleRequestOtp}
+                    disabled={resetLoading}
+                  >
+                    <Text style={styles.confirmText}>
+                      {resetLoading ? 'Memproses...' : 'Kirim Kode OTP'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.otpBanner}>
+                  <Ionicons name="logo-whatsapp" size={18} color="#15803D" />
+                  <Text style={styles.otpBannerText}>
+                    {otpInfoMsg ||
+                      'Masukkan kode OTP 6 digit yang dikirimkan ke WhatsApp Anda atau melalui Penyuluh Kecamatan.'}
+                  </Text>
+                </View>
+
+                <Text style={styles.label}>Kode OTP (6 Digit Angka)</Text>
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={[styles.input, styles.otpInput]}
+                    placeholder="• • • • • •"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    value={resetOtp}
+                    onChangeText={setResetOtp}
+                  />
+                </View>
+
+                <Text style={styles.label}>Kata Sandi Baru</Text>
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={[styles.input, { paddingLeft: 12 }]}
+                    placeholder="Minimal 6 karakter"
+                    placeholderTextColor="#94A3B8"
+                    secureTextEntry={!showResetPass}
+                    value={resetNewPass}
+                    onChangeText={setResetNewPass}
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeBtn}
+                    onPress={() => setShowResetPass(!showResetPass)}
+                  >
+                    <Ionicons
+                      name={showResetPass ? 'eye-off-outline' : 'eye-outline'}
+                      size={20}
+                      color="#64748B"
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.resendRow}>
+                  <TouchableOpacity onPress={() => setResetStep(1)}>
+                    <Text style={styles.backStepText}>Ubah Data Akun</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={resendCooldown > 0 || resetLoading}
+                    onPress={handleRequestOtp}
+                  >
+                    <Text
+                      style={[
+                        styles.resendText,
+                        resendCooldown > 0 && { color: '#94A3B8' },
+                      ]}
+                    >
+                      {resendCooldown > 0
+                        ? `Kirim Ulang (${resendCooldown}d)`
+                        : 'Kirim Ulang OTP'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setForgotVisible(false)}>
+                    <Text style={styles.cancelText}>Batal</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleResetPassword}
+                    disabled={resetLoading}
+                  >
+                    <Text style={styles.confirmText}>
+                      {resetLoading ? 'Menyimpan...' : 'Verifikasi & Simpan'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -317,6 +455,13 @@ const styles = StyleSheet.create({
   },
   leftIcon: { marginLeft: 12, marginRight: 8 },
   input: { flex: 1, fontSize: 14, color: '#0F172A', height: '100%' },
+  otpInput: {
+    textAlign: 'center',
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: 8,
+    color: '#14532D',
+  },
   eyeBtn: { paddingHorizontal: 12, height: '100%', justifyContent: 'center' },
   forgotLink: { alignSelf: 'flex-end', marginTop: 10, marginBottom: 16 },
   forgotText: { fontSize: 13, fontWeight: '700', color: '#1B5E20' },
@@ -361,8 +506,38 @@ const styles = StyleSheet.create({
   serverSaveText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
   modalBox: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18 },
+  stepHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  stepBadge: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  stepBadgeText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
   modalTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  modalSub: { fontSize: 12.5, color: '#64748B', marginTop: 4, marginBottom: 8 },
+  modalSub: { fontSize: 12.5, color: '#64748B', marginTop: 4, marginBottom: 8, lineHeight: 18 },
+  otpBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  otpBannerText: { flex: 1, fontSize: 12, color: '#14532D', lineHeight: 17 },
+  alreadyOtpLink: { marginTop: 10, alignSelf: 'flex-start' },
+  alreadyOtpText: { fontSize: 12, fontWeight: '700', color: '#1B5E20' },
+  resendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  backStepText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  resendText: { fontSize: 12, fontWeight: '700', color: '#1B5E20' },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
   cancelBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: '#F1F5F9' },
   cancelText: { fontWeight: '600', color: '#475569' },

@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../services/api';
@@ -128,6 +129,21 @@ export default function NotificationBell({ user }) {
     ]);
   };
 
+  const extractOtpForward = (pesan) => {
+    const waMatch = String(pesan || '').match(/WA:\s*([0-9+]+)/i);
+    const otpMatch = String(pesan || '').match(/Kode OTP[^:]*:\s*(\d{6})/i);
+    if (!waMatch || !otpMatch) return null;
+    let waNum = waMatch[1].replace(/\D/g, '');
+    if (waNum.startsWith('0')) waNum = '62' + waNum.slice(1);
+    return { waNum, otp: otpMatch[1] };
+  };
+
+  const openWhatsAppOtp = (waNum, otp) => {
+    const msg = `Ya'ahowu, kode OTP untuk mengatur ulang kata sandi akun TANI NIAS AI Anda adalah: *${otp}* (berlaku 10 menit). Jangan bagikan kode ini kepada siapa pun.`;
+    Linking.openURL(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`).catch(() =>
+      Alert.alert('Gagal', 'Aplikasi WhatsApp tidak ditemukan di perangkat ini.')
+    );
+  };
   const filteredItems =
     filter === 'semua' ? items : items.filter((item) => item.kategori === filter);
 
@@ -249,6 +265,31 @@ export default function NotificationBell({ user }) {
                         </View>
                         <Text style={styles.cardTitle}>{item.judul}</Text>
                         <Text style={styles.cardBody}>{item.pesan}</Text>
+                        {(() => {
+                          const waData = extractOtpForward(item.pesan);
+                          if (!waData) return null;
+                          return (
+                            <TouchableOpacity
+                              onPress={() => openWhatsAppOtp(waData.waNum, waData.otp)}
+                              style={{
+                                marginTop: 8,
+                                alignSelf: 'flex-start',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                backgroundColor: '#15803D',
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 8,
+                              }}
+                            >
+                              <Ionicons name="logo-whatsapp" size={14} color="#FFFFFF" />
+                              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' }}>
+                                Kirim OTP ({waData.otp}) ke WA Petani
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })()}
                       </View>
                       <TouchableOpacity
                         style={styles.delOneBtn}
