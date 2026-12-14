@@ -62,11 +62,11 @@ export default function ProfilScreen({ user, onLogout }) {
         method: 'PUT',
         body: JSON.stringify({
           id_user: profile.id_user,
-          nama_lengkap,
-          kecamatan,
-          desa,
-          no_hp,
-          password_baru: passwordBaru,
+          nama_lengkap: namaLengkap.trim(),
+          kecamatan: kecamatan.trim(),
+          desa: desa.trim(),
+          no_hp: noHp.trim(),
+          password_baru: passwordBaru.trim(),
         }),
       });
       if (res.user) {
