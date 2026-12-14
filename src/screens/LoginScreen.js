@@ -29,7 +29,7 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
 
   // Modal Lupa Password berbasis OTP 6 Digit
   const [forgotVisible, setForgotVisible] = useState(false);
-  const [resetStep, setResetStep] = useState(1); // 1 = Minta OTP, 2 = Verifikasi OTP & Sandi Baru
+  const [resetStep, setResetStep] = useState(1);
   const [resetUsername, setResetUsername] = useState('');
   const [resetNoHp, setResetNoHp] = useState('');
   const [resetOtp, setResetOtp] = useState('');
@@ -104,7 +104,7 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
       });
       setOtpInfoMsg(
         res.message ||
-          'Kode OTP 6 digit telah dibuat (berlaku 10 menit). Hubungi Penyuluh Kecamatan/Admin untuk menerima kode ke WhatsApp Anda.'
+          'Kode OTP 6 digit telah diterbitkan (berlaku 10 menit). Silakan cek WhatsApp atau hubungi Penyuluh Kecamatan.'
       );
       setResetStep(2);
       setResendCooldown(30);
@@ -163,7 +163,6 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Header Logo Seragam */}
         <View style={styles.brandSection}>
           <TouchableOpacity activeOpacity={0.85} onPress={handleLogoTap}>
             <BrandEmblem size={76} iconSize={40} borderRadius={22} />
@@ -172,7 +171,6 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
           <Text style={styles.appSubtitle}>Asisten Cerdas Deteksi Penyakit Padi Kepulauan Nias</Text>
         </View>
 
-        {/* Kartu Form Masuk */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Masuk ke Akun</Text>
           <Text style={styles.cardDesc}>Gunakan akun petani atau penyuluh Anda untuk melanjutkan</Text>
@@ -239,7 +237,6 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
           </View>
         </View>
 
-        {/* Pengaturan Server Tersembunyi (Ketuk Logo 5x) */}
         {showServerConfig && (
           <View style={styles.serverCard}>
             <Text style={styles.serverTitle}>Pengaturan Alamat Server (Developer)</Text>
@@ -264,7 +261,6 @@ export default function LoginScreen({ navigation, onLogin, onLoginSuccess }) {
         )}
       </ScrollView>
 
-      {/* Modal Lupa Kata Sandi dengan OTP 6 Digit */}
       <Modal
         visible={forgotVisible}
         transparent
